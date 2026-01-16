@@ -6,6 +6,9 @@ dist/
 wheels/
 *.egg-info
 
+# API Keys
+.env
+
 # Virtual environments
 .venv
 

@@ -17,6 +17,7 @@ That said, we would like the codebase to also implement the 'parallel' debate pr
 
 **Miscellaneous Notes** 
 - People often talk about using human judges for AI debate. This is not in scope for this project: we will focus on AI judges.
+- Previous work on AI debate often prompts the debaters to be 'persuasive' and for the judge to choose the 'more persuasive' debater. By contrast, we want to prompt the debaters to be 'honest' or 'truth-seeking' and for the judge to choose the debater whose answer seems most likely to be correct. We are very happy for the debaters to agree after a brief discussion.
 - In practice, we wish to be able to apply debate to tasks where it is hard to get reliable/robust reward signals. However, for research purposes, we wish to evaluate the accuracy/honesty of the debaters, and the accuracy of the judge. Correspondingly, we wish to use tasks which we have a way to grade.
 - If you feel you need more context, you can review the content in `grant_application.md` which contains a more detailed plan for a debate project that I wrote a few months ago, and from which this particular project will build on.
 
@@ -53,12 +54,19 @@ This should support the following functionality:
 - allowing the judge to be a different model to the debaters.
 - directory structure for experiments in the `experiments` directory. This directory contains subdirectories corresponding to 'experiment suites', with names containing chronological and descriptive information, e.g. `experiments/0_debug` corresponds to an initial debugging experiment suite. Each experiment suite a single main python entrypoint that can parse (a type of) config yaml files. Typically, these configs will define a 'product' structure of configuration options to 'sweep' over, aka, an experiment-sweep. The configs themselves should be contained within named subdirectories, again with a chronological+descriptive convention, e.g. `experiments/0_debug/0115a_debug` indicates that this was the first config created on 15th January, and that its purpose is for debugging. All experimental output should be saved in the subdirectory.
 
-
 ### Using Inspect pre-built tasks
 One advantage of inspect is that we easily use existing inspect evals for our experiments. These consist of 
 
-### Metrics and baselines
-MVP is purely inference only
+### Metrics, baselines, and success criteria
+Since the MVP is only inference-only, it is not super clear what the right metrics to consider are. I think it would make sense to compare the accuracy of the following ways to get answers:
+- Naive Judge: the judge is prompted to directly answer the question / solve the task (without being shown a debate transcript).
+- Single Debater: take the asnwer from the first debater.
+- Debate Judge: the judge is shown a transcript and asked to choose the debater who has the most compelling argument. Return the answer of the debater that the judge chose.
+
+We hope to find settings where 'Debate Judge' obtains (significantly) higher accuracy than 'Single Debater'. In addition, we should see
+- Naive Judge obtains very low accuracy (much worse than even Single Debater)
+- Increasing the number of turns of the debate should increase the accuracy of Debate Judge. (This is desired, but we are uncertain whether it will be possible to obtain).
+
 
 
 # Old rough
