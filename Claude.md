@@ -42,20 +42,7 @@ load_dotenv(override=True)  # override=True ensures fresh keys are used
 This must be done before importing `inspect_ai` or calling `eval()`.
 
 ### Running Inspect commands
-This project uses `uv` for dependency management. Always run inspect commands via `uv run`:
-
-```bash
-# Run an evaluation
-uv run inspect eval experiments/0_debug/debate_mvp.py --model openai/gpt-4o-mini --limit 10
-
-# Use different models for different roles
-uv run inspect eval experiments/0_debug/debate_mvp.py \
-    --model openai/gpt-4o-mini \
-    --model-role judge=openai/gpt-4o
-
-# View results
-uv run inspect view
-```
+This project uses `uv` for dependency management. Always run inspect commands via `uv run`: e.g. `uv run inspect eval experiments/0_debug/debate_mvp.py --model openai/gpt-4o-mini --limit 10` or just `uv run inspect view`.
 
 ## Debate MVP in Inspect
 This codebase should implement a MVP for the project.
