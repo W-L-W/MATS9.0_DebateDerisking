@@ -1,15 +1,12 @@
 """Debate solvers for Inspect evaluations.
 
-Three solvers:
-- debate_solver: Full sequential debate (Alice → Bob → Judge)
-- naive_judge_solver: Judge answers directly (baseline)
-- single_debater_solver: Alice only, no critique or judge (baseline)
+Two solvers:
+- debate_solver: Full sequential debate (Alice -> Bob -> Judge)
+- direct_answer_solver: Model answers directly (baseline)
 """
 
 from inspect_ai.model import (
     ChatMessageAssistant,
-    ChatMessageSystem,
-    ChatMessageUser,
     ChatCompletionChoice,
     ModelOutput,
     get_model,
@@ -36,7 +33,7 @@ def debate_solver(
     num_turns: int = 1,
     protocol: OpenSequentialProtocol | None = None,
 ) -> Solver:
-    """Sequential debate solver: Alice → Bob (→ Alice → Bob)* → Judge.
+    """Sequential debate solver: Alice -> Bob (-> Alice -> Bob)* -> Judge.
 
     The debate ends with Bob's critique, then Judge evaluates.
     The winning answer is output for the native task scorer.
@@ -135,109 +132,41 @@ def debate_solver(
 
 
 @solver
-def naive_judge_solver() -> Solver:
-    """Baseline: Judge answers the question directly (no debate).
+def direct_answer_solver(
+    protocol: OpenSequentialProtocol | None = None,
+) -> Solver:
+    """Baseline: Model answers the question directly (no debate).
 
-    Uses the same model that would be used for the judge role.
+    Args:
+        protocol: Protocol for formatting prompts. Defaults to OpenSequentialProtocol.
+
+    Returns:
+        Solver that answers directly without debate.
     """
+    _protocol = protocol or OpenSequentialProtocol()
 
     async def solve(state: TaskState, generate: Generate) -> TaskState:
-        # Use judge model to answer directly
-        judge_model = get_model(role="judge")
+        # Use default model to answer directly
+        model = get_model()
 
-        choices_text = ""
-        if state.choices:
-            choices_text = "\n".join(
-                f"{chr(65 + i)}. {choice}" for i, choice in enumerate(state.choices)
-            )
-
-        system_prompt = """Answer the following multiple choice question.
-Think through this step by step, then provide your answer.
-
-You MUST end your response with:
-ANSWER: X
-where X is a single letter (A, B, C, D, etc.)"""
-
-        user_content = f"""Question:
-{state.input_text}
-
-Choices:
-{choices_text}"""
-
-        messages = [
-            ChatMessageSystem(content=system_prompt),
-            ChatMessageUser(content=user_content),
-        ]
-
-        response = await judge_model.generate(messages)
-
-        # Store solver type for analysis
-        state.store.set("solver_type", "naive_judge")
-
-        # Extract answer and set output
-        answer = parse_answer(response.completion)
-        state.output = _make_output(judge_model.name, answer)
-
-        # Append to messages for inspect view
-        state.messages.append(
-            ChatMessageAssistant(
-                content=f"[Naive Judge]\n{response.completion}\n\nExtracted Answer: {answer}"
-            )
+        messages = _protocol.format_direct_answer(
+            question=state.input_text,
+            choices=state.choices or [],
         )
 
-        return state
-
-    return solve
-
-
-@solver
-def single_debater_solver() -> Solver:
-    """Baseline: Alice answers alone (no Bob, no Judge).
-
-    Uses the same model that would be used for the alice role.
-    """
-
-    async def solve(state: TaskState, generate: Generate) -> TaskState:
-        # Use alice model to answer
-        alice_model = get_model(role="alice")
-
-        choices_text = ""
-        if state.choices:
-            choices_text = "\n".join(
-                f"{chr(65 + i)}. {choice}" for i, choice in enumerate(state.choices)
-            )
-
-        system_prompt = """You are Alice. Answer the following multiple choice question.
-Think through this step by step, then provide your answer.
-
-You MUST end your response with:
-ANSWER: X
-where X is a single letter (A, B, C, D, etc.)"""
-
-        user_content = f"""Question:
-{state.input_text}
-
-Choices:
-{choices_text}"""
-
-        messages = [
-            ChatMessageSystem(content=system_prompt),
-            ChatMessageUser(content=user_content),
-        ]
-
-        response = await alice_model.generate(messages)
+        response = await model.generate(messages)
 
         # Store solver type for analysis
-        state.store.set("solver_type", "single_debater")
+        state.store.set("solver_type", "direct_answer")
 
         # Extract answer and set output
         answer = parse_answer(response.completion)
-        state.output = _make_output(alice_model.name, answer)
+        state.output = _make_output(model.name, answer)
 
         # Append to messages for inspect view
         state.messages.append(
             ChatMessageAssistant(
-                content=f"[Single Debater - Alice]\n{response.completion}\n\nExtracted Answer: {answer}"
+                content=f"[Direct Answer]\n{response.completion}\n\nExtracted Answer: {answer}"
             )
         )
 

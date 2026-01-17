@@ -1,4 +1,4 @@
-"""Run comparison between debate and baselines on MuSR.
+"""Run comparison between debate and direct answer baseline on MuSR.
 
 Usage:
     uv run python experiments/2_musr_debate/run_comparison.py --limit 10
@@ -22,8 +22,7 @@ from inspect_ai import eval
 # Import task functions from same directory
 from musr_debate_task import (
     musr_debate,
-    musr_naive_judge,
-    musr_single_debater,
+    musr_direct_answer,
 )
 
 
@@ -32,7 +31,7 @@ def run_comparison(
     limit: int | None = 10,
     log_dir: str = "./experiments/2_musr_debate/logs",
 ) -> list[dict]:
-    """Run all three conditions and collect results.
+    """Run debate and direct_answer conditions and collect results.
 
     Args:
         model: Model to use for all roles.
@@ -40,14 +39,13 @@ def run_comparison(
         log_dir: Directory for logs.
 
     Returns:
-        List of result dicts with condition, accuracy, etc.
+        List of result dicts with condition, metrics, etc.
     """
     results = []
     Path(log_dir).mkdir(parents=True, exist_ok=True)
 
     conditions = [
-        ("naive_judge", musr_naive_judge()),
-        ("single_debater", musr_single_debater()),
+        ("direct_answer", musr_direct_answer()),
         ("debate_1turn", musr_debate(num_turns=1)),
     ]
 
@@ -65,29 +63,29 @@ def run_comparison(
             )
 
             log = logs[0] if logs else None
-            accuracy = None
+            metrics_dict = {}
             if log and log.results and log.results.scores:
-                # Get accuracy from first scorer (choice() for task accuracy)
-                metrics = log.results.scores[0].metrics
-                if "accuracy" in metrics:
-                    accuracy = metrics["accuracy"].value
+                for score_result in log.results.scores:
+                    scorer_name = score_result.name
+                    if "accuracy" in score_result.metrics:
+                        metrics_dict[scorer_name] = score_result.metrics["accuracy"].value
 
             results.append({
                 "condition": name,
                 "model": model,
-                "accuracy": accuracy,
+                "metrics": metrics_dict,
                 "samples": limit,
                 "status": "success",
                 "log_file": str(log.location) if log else None,
             })
-            print(f"Accuracy: {accuracy}")
+            print(f"Metrics: {metrics_dict}")
 
         except Exception as e:
             print(f"Error: {e}")
             results.append({
                 "condition": name,
                 "model": model,
-                "accuracy": None,
+                "metrics": {},
                 "samples": limit,
                 "status": "error",
                 "error": str(e),
@@ -98,15 +96,32 @@ def run_comparison(
 
 def print_summary(results: list[dict]):
     """Print summary table."""
-    print("\n" + "=" * 60)
+    print("\n" + "=" * 80)
     print("SUMMARY")
-    print("=" * 60)
-    print(f"{'Condition':<20} {'Accuracy':<15} {'Status':<10}")
-    print("-" * 60)
+    print("=" * 80)
 
+    # Collect all unique metric names
+    all_metrics = set()
     for r in results:
-        acc = f"{r['accuracy']:.3f}" if r['accuracy'] is not None else "N/A"
-        print(f"{r['condition']:<20} {acc:<15} {r['status']:<10}")
+        all_metrics.update(r.get("metrics", {}).keys())
+    all_metrics = sorted(all_metrics)
+
+    # Header
+    header = f"{'Condition':<20}"
+    for m in all_metrics:
+        header += f" {m[:15]:<15}"
+    header += f" {'Status':<10}"
+    print(header)
+    print("-" * 80)
+
+    # Rows
+    for r in results:
+        row = f"{r['condition']:<20}"
+        for m in all_metrics:
+            val = r.get("metrics", {}).get(m)
+            row += f" {val:.3f if val is not None else 'N/A':<15}"
+        row += f" {r['status']:<10}"
+        print(row)
 
 
 def main():

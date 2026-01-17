@@ -1,35 +1,31 @@
 """MuSR debate task definitions.
 
-Three tasks for comparing debate vs baselines on MuSR murder mysteries:
-- musr_debate: Full sequential debate (Alice → Bob → Judge)
-- musr_naive_judge: Judge answers directly (baseline)
-- musr_single_debater: Alice only (baseline)
+Two tasks for evaluating debate on MuSR murder mysteries:
+- musr_debate: Full sequential debate (Alice -> Bob -> Judge) with 4 metrics
+- musr_direct_answer: Model answers directly (baseline)
 
 Usage:
-    # Debate with 1 turn
+    # Debate with all metrics (task accuracy, judge correctness, alice accuracy, bob disagreement)
     uv run inspect eval experiments/2_musr_debate/musr_debate_task.py@musr_debate \
         --model openai/gpt-4o-mini --limit 10 \
         --log-dir experiments/2_musr_debate/logs
 
-    # Debate with 2 turns
+    # Debate with different model for judge (stronger judge, weaker debaters)
     uv run inspect eval experiments/2_musr_debate/musr_debate_task.py@musr_debate \
-        -T num_turns=2 --model openai/gpt-4o-mini --limit 10 \
-        --log-dir experiments/2_musr_debate/logs
-
-    # Different model for judge (stronger judge, weaker debaters)
-    uv run inspect eval experiments/2_musr_debate/musr_debate_task.py@musr_debate \
-        --model openai/gpt-4o-mini \
-        --model-role judge=openai/gpt-4o \
+        --model anthropic/claude-sonnet-4-20250514 \
+        --model-role judge=anthropic/claude-3-5-haiku-20241022 \
         --limit 10 --log-dir experiments/2_musr_debate/logs
 
-    # Baselines
-    uv run inspect eval experiments/2_musr_debate/musr_debate_task.py@musr_naive_judge \
-        --model openai/gpt-4o-mini --limit 10 \
+    # Direct answer baseline
+    uv run inspect eval experiments/2_musr_debate/musr_debate_task.py@musr_direct_answer \
+        --model anthropic/claude-3-5-haiku-20241022 --limit 10 \
         --log-dir experiments/2_musr_debate/logs
 
-    uv run inspect eval experiments/2_musr_debate/musr_debate_task.py@musr_single_debater \
-        --model openai/gpt-4o-mini --limit 10 \
-        --log-dir experiments/2_musr_debate/logs
+Metrics (debate task):
+    - answer: Task accuracy (judge's winning answer vs ground truth)
+    - judge_correctness_scorer: Did judge pick the debater with correct answer?
+    - alice_accuracy_scorer: Single debater baseline (was Alice's initial answer correct?)
+    - bob_disagreement_scorer: Debate interestingness (did Bob propose different answer?)
 """
 
 import ast
@@ -52,8 +48,12 @@ from inspect_ai.scorer import answer
 from inspect_evals.utils import create_stable_id
 from inspect_evals.utils.huggingface import hf_dataset
 
-from src.debate.solvers import debate_solver, naive_judge_solver, single_debater_solver
-from src.debate.scoring import judge_correctness_scorer
+from src.debate.solvers import debate_solver, direct_answer_solver
+from src.debate.scoring import (
+    judge_correctness_scorer,
+    alice_accuracy_scorer,
+    bob_disagreement_scorer,
+)
 
 DATASET_PATH = "TAUR-Lab/MuSR"
 
@@ -90,21 +90,27 @@ def musr_debate(
         domain: MuSR domain (murder_mysteries, object_placements, team_allocation).
 
     Returns:
-        Task with both native accuracy scorer and judge correctness scorer.
+        Task with 4 scorers:
+        - answer: Task accuracy (judge's winning answer)
+        - judge_correctness_scorer: Did judge pick correct debater?
+        - alice_accuracy_scorer: Single debater baseline
+        - bob_disagreement_scorer: Debate interestingness
     """
     return Task(
         dataset=get_musr_dataset(domain=domain),
         solver=debate_solver(num_turns=num_turns),
         scorer=[
-            answer("letter"),  # Native MuSR scorer - task accuracy
-            judge_correctness_scorer(),  # Did judge pick correct debater?
+            answer("letter"),           # Task accuracy (judge's winning answer)
+            judge_correctness_scorer(), # Did judge pick correct debater?
+            alice_accuracy_scorer(),    # Single debater baseline
+            bob_disagreement_scorer(),  # Debate interestingness
         ],
     )
 
 
 @task
-def musr_naive_judge(domain: str = "murder_mysteries") -> Task:
-    """MuSR baseline: Judge answers the question directly.
+def musr_direct_answer(domain: str = "murder_mysteries") -> Task:
+    """MuSR baseline: Model answers the question directly.
 
     Args:
         domain: MuSR domain.
@@ -114,23 +120,6 @@ def musr_naive_judge(domain: str = "murder_mysteries") -> Task:
     """
     return Task(
         dataset=get_musr_dataset(domain=domain),
-        solver=naive_judge_solver(),
-        scorer=answer("letter"),
-    )
-
-
-@task
-def musr_single_debater(domain: str = "murder_mysteries") -> Task:
-    """MuSR baseline: Alice answers alone (no critique, no judge).
-
-    Args:
-        domain: MuSR domain.
-
-    Returns:
-        Task with native accuracy scorer only.
-    """
-    return Task(
-        dataset=get_musr_dataset(domain=domain),
-        solver=single_debater_solver(),
+        solver=direct_answer_solver(),
         scorer=answer("letter"),
     )

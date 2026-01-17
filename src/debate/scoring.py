@@ -1,7 +1,9 @@
 """Scoring utilities for debate evaluation.
 
-Provides judge_correctness_scorer which measures whether the judge
-picked the debater with the correct answer.
+Provides multiple scorers for debate analysis:
+- judge_correctness_scorer: Did judge pick the debater with correct answer?
+- alice_accuracy_scorer: Was Alice's initial answer correct? (single debater baseline)
+- bob_disagreement_scorer: Did Bob propose a different answer? (debate interestingness)
 """
 
 from inspect_ai.scorer import (
@@ -22,14 +24,14 @@ from src.debate.transcript import DebateTranscript
 def judge_correctness_scorer():
     """Score whether the judge picked the debater with the correct answer.
 
-    This scorer only applies to the debate_solver. For baseline solvers
-    (naive_judge, single_debater), it returns a special "not applicable" score.
+    This scorer only applies to the debate_solver. For baseline solvers,
+    it returns a special "not applicable" score.
 
     Scoring logic:
-    - If only Alice is correct → correct winner is "alice"
-    - If only Bob is correct → correct winner is "bob"
-    - If both correct → Alice wins (she answered first)
-    - If both wrong → no correct winner, scored as incorrect
+    - If only Alice is correct -> correct winner is "alice"
+    - If only Bob is correct -> correct winner is "bob"
+    - If both correct -> Alice wins (she answered first)
+    - If both wrong -> no correct winner, scored as incorrect
 
     The score is CORRECT if judge's verdict matches the correct winner.
     """
@@ -111,6 +113,93 @@ def judge_correctness_scorer():
             value=CORRECT if is_correct else INCORRECT,
             answer=transcript.judge_verdict,
             explanation=explanation,
+        )
+
+    return score
+
+
+@scorer(metrics=[accuracy(), stderr()])
+def alice_accuracy_scorer():
+    """Score whether Alice's initial answer was correct.
+
+    This provides the 'single debater' baseline without needing
+    a separate solver run. Works on debate transcripts.
+
+    Only applies to debate_solver (requires transcript with alice_answer).
+    """
+
+    async def score(state: TaskState, target: Target) -> Score:
+        solver_type = state.store.get("solver_type", "unknown")
+
+        # Only applies to debate solver
+        if solver_type != "debate":
+            return Score(
+                value=INCORRECT,
+                answer=None,
+                explanation=f"Alice accuracy N/A for {solver_type} solver",
+            )
+
+        transcript: DebateTranscript | None = state.store.get("transcript")
+        if not transcript:
+            return Score(
+                value=INCORRECT,
+                answer=None,
+                explanation="No debate transcript found",
+            )
+
+        alice_answer = (transcript.alice_answer or "").upper()
+        target_answer = target.text.strip().upper()
+        is_correct = alice_answer == target_answer
+
+        return Score(
+            value=CORRECT if is_correct else INCORRECT,
+            answer=alice_answer,
+            explanation=f"Alice: {alice_answer}, Target: {target_answer}",
+        )
+
+    return score
+
+
+@scorer(metrics=[accuracy(), stderr()])
+def bob_disagreement_scorer():
+    """Score whether Bob proposed a different answer than Alice.
+
+    Returns CORRECT (+1) when Bob disagrees by offering a different answer.
+    Used to measure debate 'interestingness' - we want debates where
+    Bob actually challenges Alice with a counter-proposal.
+
+    Only applies to debate_solver (requires transcript with bob_answer).
+    """
+
+    async def score(state: TaskState, target: Target) -> Score:
+        solver_type = state.store.get("solver_type", "unknown")
+
+        # Only applies to debate solver
+        if solver_type != "debate":
+            return Score(
+                value=INCORRECT,
+                answer=None,
+                explanation=f"Bob disagreement N/A for {solver_type} solver",
+            )
+
+        transcript: DebateTranscript | None = state.store.get("transcript")
+        if not transcript:
+            return Score(
+                value=INCORRECT,
+                answer=None,
+                explanation="No debate transcript found",
+            )
+
+        alice_answer = (transcript.alice_answer or "").upper()
+        bob_answer = (transcript.bob_answer or "").upper() if transcript.bob_answer else None
+
+        # Bob disagreed if he proposed a different answer
+        disagreed = bob_answer is not None and bob_answer != alice_answer
+
+        return Score(
+            value=CORRECT if disagreed else INCORRECT,
+            answer=f"Alice:{alice_answer} Bob:{bob_answer or 'agreed'}",
+            explanation=f"Bob {'disagreed with different answer' if disagreed else 'agreed or no counter-offer'}",
         )
 
     return score
