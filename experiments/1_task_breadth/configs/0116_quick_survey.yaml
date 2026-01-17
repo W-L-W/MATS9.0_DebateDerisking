@@ -1,0 +1,17 @@
+# Quick survey of task exploration
+# Tests 3 tasks across 4 models with 50 samples each
+# Expected: ~12 evaluations
+
+tasks:
+  - musr:murder_mysteries
+  - bbh:tracking_shuffled_objects_five_objects
+  - truthfulqa
+
+models:
+  - openai/gpt-4o-mini
+  - openai/gpt-4o
+  - anthropic/claude-3-5-haiku-latest
+  - anthropic/claude-sonnet-4-20250514
+
+limit: 50
+log_dir: ./experiments/1_task_breadth/logs

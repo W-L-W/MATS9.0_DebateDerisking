@@ -29,6 +29,18 @@ This project uses UK AISI's Inspect library. It is recent and actively maintaine
 
 You may find it helpful to view best-practices for using Inspect. A great source for this is [Inspect Evals](https://ukgovernmentbeis.github.io/inspect_evals).
 
+I think you can also find the docs for Inspect Evals with `context7`, please use this where possible!
+
+### Loading API keys
+API keys (OPENAI_API_KEY, ANTHROPIC_API_KEY, etc.) should be stored in `.env` at the project root. When writing Python scripts that run Inspect evaluations, load the environment variables at the top of the script:
+
+```python
+from dotenv import load_dotenv
+load_dotenv(override=True)  # override=True ensures fresh keys are used
+```
+
+This must be done before importing `inspect_ai` or calling `eval()`.
+
 ### Running Inspect commands
 This project uses `uv` for dependency management. Always run inspect commands via `uv run`:
 
