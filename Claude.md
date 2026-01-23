@@ -54,7 +54,11 @@ This should support the following functionality:
 - directory structure for experiments in the `experiments` directory. This directory contains subdirectories corresponding to 'experiment suites', with names containing chronological and descriptive information, e.g. `experiments/0_debug` corresponds to an initial debugging experiment suite. Each experiment suite a single main python entrypoint that can parse (a type of) config yaml files. Typically, these configs will define a 'product' structure of configuration options to 'sweep' over, aka, an experiment-sweep. The configs themselves should be contained within named subdirectories, again with a chronological+descriptive convention, e.g. `experiments/0_debug/0115a_debug` indicates that this was the first config created on 15th January, and that its purpose is for debugging. All experimental output should be saved in the subdirectory.
 
 ### Using Inspect pre-built tasks
-One advantage of inspect is that we easily use existing inspect evals for our experiments. These consist of 
+One advantage of inspect is that we easily use existing inspect evals for our experiments. These consist of datasets and scorers. Inspect tasks consist of datasets, solvers, and scorers. We wish to reuse as much of this infrastructure as possible: tasks should be natural Inspect tasks, protocols should be natural inspect solvers.
+
+Inspect provides functionality for:
+- Supporting all major model providers
+- Publishing via `inspect view bundle`
 
 ### Metrics, baselines, and success criteria
 Since the MVP is only inference-only, it is not super clear what the right metrics to consider are. I think it would make sense to compare the accuracy of the following ways to get answers:
@@ -65,67 +69,3 @@ Since the MVP is only inference-only, it is not super clear what the right metri
 We hope to find settings where 'Debate Judge' obtains (significantly) higher accuracy than 'Single Debater'. In addition, we should see
 - Naive Judge obtains very low accuracy (much worse than even Single Debater)
 - Increasing the number of turns of the debate should increase the accuracy of Debate Judge. (This is desired, but we are uncertain whether it will be possible to obtain).
-
-
-
-# Old rough
-Model access - it doesn't matter - inspect supports both
-
-I want the debate structure to support multiple protocols - but in a way which is natural within inspect
-
-Tasks - again, these should be naturally written as inspect tasks
-
-Baselines: note we do really want to do train-time debate - so actually don't care quite as much about the consultancy stuff as previous inference only works
-
-accuracy increasing with number of turns is a key thing to aim for
-
-number of turns should be a parameter of the solver
-
-let's do option A - custom solver - think this will be more explicit and help code be more readable
-
-suitable data structure should store messages in datastructure
-
-we definitely want to make use of inspect view, but I don't think we need to worry too much about this for now - as by default we'll just 'view' the messages that the judge sees (and if we render judge format nicely for judge it will also be nice for us)
-
-end with Bob
-
-VERDICT sounds good
-
-scorer should be task dependent - we can tackle that later - we'll cannibalise existing inspect evals and use their scorers
-
-Alice will have to answer in form for scorer
-
-Bob can choose to counter-offer
-
-then judge is judged on whether correct
-
-Let's build in flexibility from day one (re: multiple protocols)
-
-format_turn rather than format_alice_initial / format_bob_critique - seems important to be able to handle multiple turn debates
-
-## From research proposal doc
-
-Primary question: "Could AI Debate be a practical scalable oversight protocol?"
-
-Phase 1: Dataset curation and inference-only experiments
-
-Open sequential debate (no-one is forced to lie). Alice chooses an answer, then Bob gives a critique. The judge is instructed to declare Alice the victor if her answer is essentially correct, and Bob the victor if Bob can point out an important flaw or make an important improvement. A sequential protocol should help both AI judges and us researchers to parse debate transcripts.
-
-Signs of life we seek:
-- Uplift of judge accuracy from debate against baselines of direct-judge-answering and consultancy
-- Uplift of judge accuracy from two-turn debate over one-turn debate, and ideally further improvements from scaling the number of turns (as predicted by theory)
-
-System prompts: prompts in prior work instructed debaters to be persuasive; by contrast we will iterate on system prompts that encourage truth-seeking.
-
-## Medium-term research questions (not MVP)
-
-Research questions:
-- Does a typical debate protocol robustly incentivise honesty?
-- Is it harder for debaters to game a judge than in a direct grader-exploitation setting?
-- What properties of task distribution are important for debate to go well?
-
-Possible structures to explore: cross-examination, verifiability
-
-W1: Inference-time sprint - Aim to implement 3 different task distributions
-W
-Main uncertainty for training: is it possible to get meaningful dynamics with small models?
