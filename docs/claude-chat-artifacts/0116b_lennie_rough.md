@@ -20,3 +20,16 @@ Phase 2
 In 3_flexible_implementation
 - review all specs and make sure everything checks out
 - first get Claude to 
+
+
+
+another note, I want to make sure there is an easy record of the commands that you have run; please
+  keep a record of the uv run commands that you actually make; for now put it in
+  2_musr_debate/commands_run.sh and append to this file every time you run a command 
+
+
+
+Status: ended 
+Some config can tweak to show compact earlier
+
+then good to return to Joan's suggestions
