@@ -30,12 +30,17 @@ class OpenSequentialProtocol:
 
         Args:
             prompts_path: Path to prompts YAML file. Defaults to src/debate/prompts.yaml.
+                         Relative paths are resolved from the current working directory.
         """
         if prompts_path is None:
             prompts_path = Path(__file__).parent.parent / "prompts.yaml"
+        else:
+            prompts_path = Path(prompts_path)
 
         with open(prompts_path) as f:
             self._prompts = yaml.safe_load(f)
+
+        self._prompts_path = prompts_path
 
     @property
     def name(self) -> str:

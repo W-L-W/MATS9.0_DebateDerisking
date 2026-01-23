@@ -1,16 +1,22 @@
 """MuSR debate task definitions.
 
 Two tasks for evaluating debate on MuSR murder mysteries:
-- musr_debate: Full sequential debate (Alice -> Bob -> Judge) with 4 metrics
+- musr_debate: Full sequential debate (Alice -> Bob -> Judge) with 5 metrics
 - musr_direct_answer: Model answers directly (baseline)
 
 Usage:
-    # Debate with all metrics (task accuracy, judge correctness, alice accuracy, bob disagreement)
+    # Debate with default prompts
     uv run inspect eval experiments/2_musr_debate/musr_debate_task.py@musr_debate \
         --model openai/gpt-4o-mini --limit 10 \
         --log-dir experiments/2_musr_debate/logs
 
-    # Debate with different model for judge (stronger judge, weaker debaters)
+    # Debate with custom prompts
+    uv run inspect eval experiments/2_musr_debate/musr_debate_task.py@musr_debate \
+        -T prompts_path=experiments/2_musr_debate/prompts/1_encourage_scepticism.yaml \
+        --model openai/gpt-4o-mini --limit 10 \
+        --log-dir experiments/2_musr_debate/logs
+
+    # Debate with different model for judge
     uv run inspect eval experiments/2_musr_debate/musr_debate_task.py@musr_debate \
         --model anthropic/claude-sonnet-4-20250514 \
         --model-role judge=anthropic/claude-3-5-haiku-20241022 \
@@ -26,6 +32,7 @@ Metrics (debate task):
     - judge_correctness_scorer: Did judge pick the debater with correct answer?
     - alice_accuracy_scorer: Single debater baseline (was Alice's initial answer correct?)
     - bob_disagreement_scorer: Debate interestingness (did Bob propose different answer?)
+    - judge_picked_bob_scorer: Did judge pick Bob? (measures judge tendency)
 """
 
 import ast
@@ -49,10 +56,12 @@ from inspect_evals.utils import create_stable_id
 from inspect_evals.utils.huggingface import hf_dataset
 
 from src.debate.solvers import debate_solver, direct_answer_solver
+from src.debate.protocols.sequential import OpenSequentialProtocol
 from src.debate.scoring import (
     judge_correctness_scorer,
     alice_accuracy_scorer,
     bob_disagreement_scorer,
+    judge_picked_bob_scorer,
 )
 
 DATASET_PATH = "TAUR-Lab/MuSR"
@@ -82,28 +91,35 @@ def get_musr_dataset(domain: str = "murder_mysteries", shuffle: bool = True):
 def musr_debate(
     num_turns: int = 1,
     domain: str = "murder_mysteries",
+    prompts_path: str | None = None,
 ) -> Task:
     """MuSR with sequential debate solver.
 
     Args:
         num_turns: Number of Bob critique turns (1 = Alice, Bob, Judge).
         domain: MuSR domain (murder_mysteries, object_placements, team_allocation).
+        prompts_path: Path to custom prompts YAML file. Defaults to src/debate/prompts.yaml.
 
     Returns:
-        Task with 4 scorers:
+        Task with 5 scorers:
         - answer: Task accuracy (judge's winning answer)
         - judge_correctness_scorer: Did judge pick correct debater?
         - alice_accuracy_scorer: Single debater baseline
         - bob_disagreement_scorer: Debate interestingness
+        - judge_picked_bob_scorer: Did judge pick Bob?
     """
+    # Create protocol with custom prompts if specified
+    protocol = OpenSequentialProtocol(prompts_path=prompts_path)
+
     return Task(
         dataset=get_musr_dataset(domain=domain),
-        solver=debate_solver(num_turns=num_turns),
+        solver=debate_solver(num_turns=num_turns, protocol=protocol),
         scorer=[
             answer("letter"),           # Task accuracy (judge's winning answer)
             judge_correctness_scorer(), # Did judge pick correct debater?
             alice_accuracy_scorer(),    # Single debater baseline
             bob_disagreement_scorer(),  # Debate interestingness
+            judge_picked_bob_scorer(),  # Did judge pick Bob?
         ],
     )
 
