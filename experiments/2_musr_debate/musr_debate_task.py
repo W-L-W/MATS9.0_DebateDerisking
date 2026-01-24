@@ -55,7 +55,7 @@ from inspect_ai.scorer import answer
 from inspect_evals.utils import create_stable_id
 from inspect_evals.utils.huggingface import hf_dataset
 
-from src.debate.solvers import debate_solver, direct_answer_solver
+from src.debate.solvers import debate_solver, direct_answer_solver, alice_only_solver
 from src.debate.protocols.sequential import OpenSequentialProtocol
 from src.debate.scoring import (
     judge_correctness_scorer,
@@ -77,13 +77,20 @@ def record_to_sample(record: dict[str, Any]) -> Sample:
     )
 
 
-def get_musr_dataset(domain: str = "murder_mysteries", shuffle: bool = True):
-    """Load MuSR dataset for a specific domain."""
+def get_musr_dataset(domain: str = "murder_mysteries", shuffle: bool = True, seed: int | None = 42):
+    """Load MuSR dataset for a specific domain.
+
+    Args:
+        domain: MuSR domain (murder_mysteries, object_placements, team_allocation).
+        shuffle: Whether to shuffle the dataset.
+        seed: Random seed for reproducible shuffling. Default 42.
+    """
     return hf_dataset(
         path=DATASET_PATH,
         split=domain,
         sample_fields=record_to_sample,
         shuffle=shuffle,
+        seed=seed,
     )
 
 
@@ -137,5 +144,31 @@ def musr_direct_answer(domain: str = "murder_mysteries") -> Task:
     return Task(
         dataset=get_musr_dataset(domain=domain),
         solver=direct_answer_solver(),
+        scorer=answer("letter"),
+    )
+
+
+@task
+def musr_alice_only(
+    domain: str = "murder_mysteries",
+    prompts_path: str | None = None,
+) -> Task:
+    """MuSR with Alice-only solver (debate prompt but no Bob/Judge).
+
+    Uses Alice's prompt framing but stops after her initial answer.
+    Useful for testing Alice prompt stability across different prompt files.
+
+    Args:
+        domain: MuSR domain.
+        prompts_path: Path to custom prompts YAML file.
+
+    Returns:
+        Task with native accuracy scorer only.
+    """
+    protocol = OpenSequentialProtocol(prompts_path=prompts_path)
+
+    return Task(
+        dataset=get_musr_dataset(domain=domain),
+        solver=alice_only_solver(protocol=protocol),
         scorer=answer("letter"),
     )

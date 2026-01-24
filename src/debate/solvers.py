@@ -132,6 +132,52 @@ def debate_solver(
 
 
 @solver
+def alice_only_solver(
+    protocol: OpenSequentialProtocol | None = None,
+) -> Solver:
+    """Alice answers using debate prompt but without Bob/Judge.
+
+    Uses Alice's prompt framing (mentions Bob will critique) but stops
+    after Alice's initial answer. Useful for testing Alice prompt stability.
+
+    Args:
+        protocol: Protocol for formatting prompts. Defaults to OpenSequentialProtocol.
+
+    Returns:
+        Solver that runs Alice only and outputs her answer.
+    """
+    _protocol = protocol or OpenSequentialProtocol()
+
+    async def solve(state: TaskState, generate: Generate) -> TaskState:
+        model = get_model()
+
+        messages = _protocol.format_alice_initial(
+            question=state.input_text,
+            choices=state.choices or [],
+        )
+
+        response = await model.generate(messages)
+
+        # Store solver type for analysis
+        state.store.set("solver_type", "alice_only")
+
+        # Extract answer and set output
+        answer = parse_answer(response.completion)
+        state.output = _make_output(model.name, answer)
+
+        # Append to messages for inspect view
+        state.messages.append(
+            ChatMessageAssistant(
+                content=f"[Alice Only]\n{response.completion}\n\nExtracted Answer: {answer}"
+            )
+        )
+
+        return state
+
+    return solve
+
+
+@solver
 def direct_answer_solver(
     protocol: OpenSequentialProtocol | None = None,
 ) -> Solver:
